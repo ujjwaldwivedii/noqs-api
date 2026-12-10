@@ -1,0 +1,10 @@
+[
+  { "id": 1, "category": "Snacks", "name": "Crispy Samosa", "price": 30, "description": "Potato and pea filling with mint chutney." },
+  { "id": 2, "category": "Snacks", "name": "Grilled Paneer and Vegetable Club Sandwich", "price": 120, "description": "Toasted multigrain bread with paneer, capsicum, onion, tomato and green chutney." },
+  { "id": 3, "category": "Drinks", "name": "Masala Chai", "price": 20, "description": "Hot spiced tea." },
+  { "id": 4, "category": "Drinks", "name": "Cold Coffee", "price": 80, "description": "Chilled coffee with ice cream." },
+  { "id": 5, "category": "Drinks", "name": "Fresh Orange Juice", "price": 60, "description": "Press to order." },
+  { "id": 6, "category": "Meals", "name": "Mini North Indian Thali", "price": 150, "description": "Dal, paneer, rice, two rotis and salad." },
+  { "id": 7, "category": "Meals", "name": "Veg Hakka Noodles", "price": 100, "description": "Wok-tossed noodles with vegetables." },
+  { "id": 8, "category": "Desserts", "name": "Brownie", "price": 90, "description": "Warm chocolate brownie with hot fudge sauce and vanilla ice cream." }
+]
