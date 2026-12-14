@@ -27,6 +27,7 @@ CREATE TABLE menu_items (
     category     TEXT NOT NULL,
     name         TEXT NOT NULL,
     description  TEXT,
+    image        TEXT NOT NULL DEFAULT '',
     price        INTEGER NOT NULL CHECK (price >= 0)
 );
 
