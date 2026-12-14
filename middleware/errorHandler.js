@@ -3,6 +3,9 @@ function notFound(req, res) {
 }
 
 function errorHandler(err, req, res, next) {
+  if (err.type === "cors.denied") {
+    return res.status(403).json({ error: "Forbidden", details: ["Origin not allowed"] });
+  }
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Bad Request", details: ["Malformed JSON"] });
   }

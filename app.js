@@ -1,10 +1,12 @@
 const express = require("express");
+const { corsMiddleware } = require("./config/cors");
 const menuRoutes = require("./routes/menuRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 
+app.use(corsMiddleware);
 app.use(express.json());
 
 app.get("/", (req, res) => {
