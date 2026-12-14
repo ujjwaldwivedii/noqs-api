@@ -1,11 +1,18 @@
-const menu = require("../data/menu.json");
+const db = require("../db/connection");
+
+const selectAll = db.prepare(
+  "SELECT item_id AS id, category, name, description, price FROM menu_items ORDER BY item_id"
+);
+const selectById = db.prepare(
+  "SELECT item_id AS id, category, name, description, price FROM menu_items WHERE item_id = ?"
+);
 
 function getAll() {
-  return menu;
+  return selectAll.all();
 }
 
 function findById(id) {
-  return menu.find((item) => item.id === id);
+  return selectById.get(id);
 }
 
 module.exports = { getAll, findById };

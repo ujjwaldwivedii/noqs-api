@@ -1,4 +1,5 @@
-const menu = require("../data/menu.json");
+const menuModel = require("../models/menuModel");
+const branchModel = require("../models/branchModel");
 
 const VALID_STATUSES = ["placed", "preparing", "ready", "completed", "cancelled"];
 
@@ -25,7 +26,9 @@ function validateOrder(req, res, next) {
   }
   if (typeof branchId !== "string" || branchId.trim() === "") {
     errors.push("branchId is required");
-  }
+} else if (!branchModel.findActiveByCode(branchId.trim())) {
+    errors.push("branchId does not match an open branch");
+}
 
   if (!Array.isArray(items) || items.length === 0) {
     errors.push("items must be a non-empty array");
@@ -35,7 +38,7 @@ function validateOrder(req, res, next) {
         errors.push(`items[${i}] must be an object`);
         return;
       }
-      if (!Number.isInteger(item.productId) || !menu.some((m) => m.id === item.productId)) {
+      if (!Number.isInteger(item.productId) || !menuModel.findById(item.productId)) {
         errors.push(`items[${i}].productId must be an id from the menu`);
       }
       if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
