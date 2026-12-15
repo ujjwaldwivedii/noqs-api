@@ -4,6 +4,7 @@
   "description": "REST API for NoQs: menu and orders",
   "main": "server.js",
   "scripts": {
+    "test:report": "jest --json --outputFile=test-results.json && node scripts/report.js",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "db:setup": "node db/setup.js",
@@ -12,6 +13,14 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "coverageThreshold": {
+      "global": {
+        "statements": 80,
+        "branches": 70,
+        "functions": 80,
+        "lines": 80
+      }
+    },
     "setupFiles": [
       "<rootDir>/tests/setupEnv.js"
     ],

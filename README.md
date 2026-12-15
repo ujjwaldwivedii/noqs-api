@@ -90,3 +90,47 @@ node test-injection.js
 ## Limitations
 
 The API and database run locally and are not hosted. There is no authentication yet.
+## Testing
+
+Run everything:
+
+```
+npm test                 # all tests
+npm run test:coverage    # with a coverage report and minimum thresholds
+npm run test:report      # writes TEST_REPORT.md, the results sheet
+```
+
+| File | Type | What it checks |
+|---|---|---|
+| `tests/billing.test.js` | Unit | Subtotal, percent and flat discounts, tax, bill totals and split billing, including rounding, zero and invalid input |
+| `tests/api.test.js` | Integration (Supertest) | Every endpoint's status code, headers and JSON shape, plus validation, CORS and error handling |
+| `tests/models.test.js` | Database | The real SQL models against a fresh in-memory database |
+| `tests/sanity.test.js` | Setup | Jest and the test environment work |
+
+**Billing module.** `services/billing.js` calculates subtotal, discount, tax and split
+bills in whole paise to avoid floating-point errors. It is tested thoroughly but is not
+wired into the order endpoint yet.
+
+**Database isolation.** `tests/setupEnv.js` forces `DB_PATH=:memory:` so tests can never
+touch `db/noqs.db`. The endpoint tests replace the models with mocks. The model tests build
+a fresh in-memory database from `db/schema.sql` and `db/seed.sql` before every test, so
+each test starts clean and results are repeatable.
+
+**Pipeline.** `.github/workflows/test.yml` runs `npm run test:coverage` on every push and
+pull request.
+
+### Endpoint verification matrix
+
+| Request | Case | Expected |
+|---|---|---|
+| GET /api/menu | normal | 200, JSON array of items |
+| GET /nothing | unknown route | 404 |
+| POST /api/orders | valid order | 201, order JSON |
+| POST /api/orders | missing or invalid fields, empty items, bad quantity, unknown branch or product | 400 with all problems listed |
+| POST /api/orders | no body, array body, malformed JSON | 400 |
+| POST /api/orders | model failure | 500, no internal details |
+| PUT /api/orders/:id | valid status | 200 |
+| PUT /api/orders/:id | invalid or missing status, injection text | 400 |
+| PUT /api/orders/:id | unknown order | 404 |
+| any | origin not in the allow-list | 403 |
+| OPTIONS /api/orders | allowed origin | 204 with CORS headers |
