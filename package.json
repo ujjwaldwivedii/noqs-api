@@ -9,9 +9,15 @@
     "db:setup": "node db/setup.js",
     "test": "jest",
     "test:coverage": "jest --coverage"
-  },  "jest": {
+  },
+  "jest": {
     "testEnvironment": "node",
-    "testMatch": ["**/tests/**/*.test.js"],
+    "setupFiles": [
+      "<rootDir>/tests/setupEnv.js"
+    ],
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ],
     "collectCoverageFrom": [
       "app.js",
       "config/**/*.js",
