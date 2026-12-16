@@ -2,6 +2,7 @@ const express = require("express");
 const { corsMiddleware } = require("./config/cors");
 const { requestTimer } = require("./middleware/requestTimer");
 const metrics = require("./utils/metrics");
+const cache = require("./cache");
 const menuRoutes = require("./routes/menuRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
@@ -18,7 +19,7 @@ app.get("/", (req, res) => {
 
 
 app.get("/api/metrics", (req, res) => {
-  res.json(metrics.snapshot());
+  res.json({ timings: metrics.snapshot(), cache: cache.stats() });
 });
 
 app.use("/api/menu", menuRoutes);

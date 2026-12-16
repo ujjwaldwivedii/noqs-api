@@ -16,6 +16,7 @@ const app = require("../app");
 const menuModel = require("../models/menuModel");
 const branchModel = require("../models/branchModel");
 const orderModel = require("../models/orderModel");
+const cache = require("../cache");
 const request = require("supertest");
 const MENU = [
   { id: 1, category: "Snacks", name: "Crispy Samosa", description: "Potato and pea filling.", image: "/images/samosa.jpg", price: 30 },
@@ -47,7 +48,8 @@ const fakeOrder = {
   updatedAt: null,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await cache.flush();
   jest.resetAllMocks();
   menuModel.getAll.mockReturnValue(MENU);
   menuModel.findById.mockImplementation((id) => MENU.find((m) => m.id === id));
