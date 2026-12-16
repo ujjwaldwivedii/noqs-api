@@ -1,0 +1,11 @@
+{
+  "label": "baseline",
+  "requests": 2000,
+  "avgMs": 1.141,
+  "p50Ms": 1.048,
+  "p95Ms": 1.951,
+  "p99Ms": 3.077,
+  "maxMs": 12.212,
+  "requestsPerSecond": 875,
+  "date": "2026-12-16T06:46:44.325Z"
+}
