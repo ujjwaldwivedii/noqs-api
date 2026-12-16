@@ -10,11 +10,13 @@ and SQLite (better-sqlite3), using the MVC pattern.
 
 | Method | Path | Description | Success |
 |---|---|---|---|
-| GET | `/api/menu` | Returns the menu from the database | 200 |
+| GET | `/api/menu` | Returns the menu (cached) | 200 |
+| PUT | `/api/menu/:id` | Updates a price and invalidates the cache | 200 |
 | POST | `/api/orders` | Creates an order | 201 |
 | PUT | `/api/orders/:id` | Updates an order's status | 200 |
+| GET | `/api/metrics` | Request timings and cache statistics | 200 |
 
-Errors: `400` invalid data, `403` origin not allowed, `404` unknown order or route,
+Errors: `400` invalid data, `403` origin not allowed, `404` unknown item, order or route,
 `500` server error.
 
 ### Create an order
@@ -36,6 +38,14 @@ Errors: `400` invalid data, `403` origin not allowed, `404` unknown order or rou
 
 Allowed statuses: `placed`, `preparing`, `ready`, `completed`, `cancelled`.
 
+### Update a menu price
+
+```json
+{ "price": 35 }
+```
+
+The price must be a whole number of rupees from 0 to 100000.
+
 ## Run locally
 
 ```
@@ -46,6 +56,26 @@ npm start
 
 The server runs at http://localhost:3000.
 `npm run db:setup` rebuilds the database and **erases existing orders**.
+
+## Caching and performance
+
+- **Cache-aside:** `GET /api/menu` checks the cache first. On a miss it reads the database
+  and stores a copy. The `X-Cache` header shows `HIT` or `MISS`.
+- **TTL:** entries expire after 60 seconds (`CACHE_TTL_SECONDS`).
+- **Invalidation:** a price update removes the cached menu, so the new price shows at once.
+- **Store:** the cache is in memory, not Redis. It is lost on restart and not shared
+  between servers.
+- **Profiling:** request and database timings are available at `GET /api/metrics`.
+
+To compare direct database lookups with cached access:
+
+```
+node scripts/benchmark.js baseline 2000   # server started with CACHE_ENABLED=false
+node scripts/benchmark.js cached 2000     # server started normally
+node scripts/perf-report.js               # writes PERFORMANCE_REPORT.md
+```
+
+Results are in `PERFORMANCE_REPORT.md` and `benchmarks/`.
 
 ## Database
 
@@ -58,9 +88,9 @@ An order and its items are saved in one transaction.
 
 - **SQL injection:** request values reach SQL only through `?` placeholders.
   `test-injection.js` sends injection attempts to check this.
-- **Validation:** `middleware/validateOrder.js` rejects invalid request bodies,
-  including unknown products and closed or unknown branches.
-- **Prices:** the server reads prices from the database, not from the client.
+- **Validation:** `middleware/validateOrder.js` and `middleware/validateMenu.js` reject
+  invalid request bodies.
+- **Prices:** orders use prices from the database, not from the client.
 - **CORS:** `config/cors.js` allows `http://localhost:5173` and
   `https://ujjwaldwivedii.github.io`. Other browser origins get 403.
   CORS cannot restrict by sub-folder, and it is not a login system.
@@ -68,31 +98,21 @@ An order and its items are saved in one transaction.
 ## Project structure
 
 ```
+benchmarks/    benchmark results
+cache/         cache-aside logic and in-memory store
 config/        CORS settings
 controllers/   request handling
 db/            schema, sample data, setup and connection
-middleware/    validation and error handling
+middleware/    validation, timing and error handling
 models/        database queries
 routes/        URL mapping
+scripts/       benchmark and report scripts
+utils/         timing and metrics helpers
 app.js         builds the Express app
 server.js      starts the server
 ```
 
-## Tests
-
-With the server running:
-
-```
-node test-validation.js
-node test-injection.js
-```
-
-## Limitations
-
-The API and database run locally and are not hosted. There is no authentication yet.
 ## Testing
-
-Run everything:
 
 ```
 npm test                 # all tests
@@ -102,35 +122,17 @@ npm run test:report      # writes TEST_REPORT.md, the results sheet
 
 | File | Type | What it checks |
 |---|---|---|
-| `tests/billing.test.js` | Unit | Subtotal, percent and flat discounts, tax, bill totals and split billing, including rounding, zero and invalid input |
-| `tests/api.test.js` | Integration (Supertest) | Every endpoint's status code, headers and JSON shape, plus validation, CORS and error handling |
-| `tests/models.test.js` | Database | The real SQL models against a fresh in-memory database |
-| `tests/sanity.test.js` | Setup | Jest and the test environment work |
+| `tests/billing.test.js` | Unit | Discounts, tax, bill totals and split billing |
+| `tests/api.test.js` | Integration (Supertest) | Endpoint status codes, JSON shape, validation, CORS and errors |
+| `tests/models.test.js` | Database | SQL models against a fresh in-memory database |
+| `tests/cache.test.js` | Unit | Hits, misses, TTL expiry, invalidation and cache failure |
+| `tests/metrics.test.js` | Unit | Timing statistics |
+| `tests/sanity.test.js` | Setup | The test environment works |
 
-**Billing module.** `services/billing.js` calculates subtotal, discount, tax and split
-bills in whole paise to avoid floating-point errors. It is tested thoroughly but is not
-wired into the order endpoint yet.
+`tests/setupEnv.js` forces `DB_PATH=:memory:`, so tests never touch `db/noqs.db`.
+`.github/workflows/test.yml` runs `npm run test:coverage` on every push and pull request.
 
-**Database isolation.** `tests/setupEnv.js` forces `DB_PATH=:memory:` so tests can never
-touch `db/noqs.db`. The endpoint tests replace the models with mocks. The model tests build
-a fresh in-memory database from `db/schema.sql` and `db/seed.sql` before every test, so
-each test starts clean and results are repeatable.
+## Limitations
 
-**Pipeline.** `.github/workflows/test.yml` runs `npm run test:coverage` on every push and
-pull request.
-
-### Endpoint verification matrix
-
-| Request | Case | Expected |
-|---|---|---|
-| GET /api/menu | normal | 200, JSON array of items |
-| GET /nothing | unknown route | 404 |
-| POST /api/orders | valid order | 201, order JSON |
-| POST /api/orders | missing or invalid fields, empty items, bad quantity, unknown branch or product | 400 with all problems listed |
-| POST /api/orders | no body, array body, malformed JSON | 400 |
-| POST /api/orders | model failure | 500, no internal details |
-| PUT /api/orders/:id | valid status | 200 |
-| PUT /api/orders/:id | invalid or missing status, injection text | 400 |
-| PUT /api/orders/:id | unknown order | 404 |
-| any | origin not in the allow-list | 403 |
-| OPTIONS /api/orders | allowed origin | 204 with CORS headers |
+The API and database run locally and are not hosted. There is no authentication yet, so
+anyone who can reach the API can change prices.

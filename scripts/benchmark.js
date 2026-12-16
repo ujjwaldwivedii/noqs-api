@@ -12,10 +12,9 @@ const percentile = (sorted, p) =>
   sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
 
 async function hit() {
-  const res = await fetch(`${BASE}/api/menu`);
+  const res = await fetch(`${BASE}/api/menu`, { signal: AbortSignal.timeout(10000) });
   await res.arrayBuffer();
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
 }
 
 async function main() {
@@ -29,30 +28,27 @@ async function main() {
     times.push(performance.now() - t0);
   }
   const seconds = (performance.now() - started) / 1000;
-
   const sorted = [...times].sort((a, b) => a - b);
+
   const result = {
     label,
     requests: total,
+    warmupRequests: WARMUP,
     avgMs: round(times.reduce((s, t) => s + t, 0) / total),
     p50Ms: round(percentile(sorted, 50)),
     p95Ms: round(percentile(sorted, 95)),
     p99Ms: round(percentile(sorted, 99)),
     maxMs: round(sorted[sorted.length - 1]),
     requestsPerSecond: Math.round(total / seconds),
-    date: new Date().toISOString(),
   };
 
-  console.log("\nClient-side results (what a caller experiences):");
   console.table([result]);
+  result.server = await (await fetch(`${BASE}/api/metrics`)).json();
 
   fs.mkdirSync("benchmarks", { recursive: true });
   fs.writeFileSync(path.join("benchmarks", `${label}.json`), JSON.stringify(result, null, 2));
   console.log(`Saved benchmarks/${label}.json`);
-
-  const metrics = await (await fetch(`${BASE}/api/metrics`)).json();
-  console.log("\nServer-side timings (inside the API):");
-  console.log(JSON.stringify(metrics, null, 2));
+  console.log(`Cache enabled: ${result.server.cache.enabled}`);
 }
 
 main().catch((error) => {

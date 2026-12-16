@@ -279,3 +279,32 @@ describe("orderModel.updateStatus", () => {
     expect(orderModel.findById(b.id).status).toBe("placed");
   });
 });
+describe("menuModel.updatePrice", () => {
+  test("changes the price and returns the updated item", () => {
+    expect(menuModel.updatePrice(1, 35)).toMatchObject({ id: 1, name: "Crispy Samosa", price: 35 });
+    expect(menuModel.findById(1).price).toBe(35);
+  });
+
+  test("getAll shows the new price afterwards", () => {
+    menuModel.updatePrice(1, 35);
+    expect(menuModel.getAll()[0].price).toBe(35);
+  });
+
+  test("only the chosen item changes", () => {
+    menuModel.updatePrice(1, 35);
+    expect(menuModel.findById(3).price).toBe(20);
+  });
+
+  test("returns undefined for an unknown id", () => {
+    expect(menuModel.updatePrice(999, 35)).toBeUndefined();
+  });
+
+  test("an injection string as id changes nothing", () => {
+    expect(menuModel.updatePrice("1 OR 1=1", 1)).toBeUndefined();
+    expect(menuModel.getAll().map((i) => i.price)).toEqual([30, 120, 20, 80, 60, 150, 100, 90]);
+  });
+
+  test("the database rejects a negative price", () => {
+    expect(() => menuModel.updatePrice(1, -5)).toThrow(/CHECK/);
+  });
+});

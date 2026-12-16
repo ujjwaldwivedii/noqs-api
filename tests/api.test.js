@@ -1,6 +1,7 @@
 jest.mock("../models/menuModel", () => ({
   getAll: jest.fn(),
   findById: jest.fn(),
+  updatePrice: jest.fn(),
 }));
 jest.mock("../models/branchModel", () => ({
   findActiveByCode: jest.fn(),
@@ -306,5 +307,94 @@ describe("CORS", () => {
       .set("Origin", "https://evil.example")
       .set("Access-Control-Request-Method", "POST");
     expect(res.status).toBe(403);
+  });
+});
+describe("PUT /api/menu/:id", () => {
+  const getFirst = async () => {
+    const res = await request(app).get("/api/menu");
+    return { cache: res.headers["x-cache"], price: res.body[0].price };
+  };
+
+  test("updates the price and returns the item", async () => {
+    menuModel.updatePrice.mockReturnValue({ ...MENU[0], price: 35 });
+
+    const res = await request(app).put("/api/menu/1").send({ price: 35 });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/json/);
+    expect(res.body).toMatchObject({ id: 1, price: 35 });
+    expect(menuModel.updatePrice).toHaveBeenCalledWith(1, 35);
+  });
+
+  test("GET /api/menu is cached: a miss, then a hit", async () => {
+    expect(await getFirst()).toEqual({ cache: "MISS", price: 30 });
+    expect(await getFirst()).toEqual({ cache: "HIT", price: 30 });
+    expect(menuModel.getAll).toHaveBeenCalledTimes(1);
+  });
+
+  test("without invalidation the cache would keep serving the old price", async () => {
+    await getFirst();
+    menuModel.getAll.mockReturnValue([{ ...MENU[0], price: 99 }, MENU[1]]);
+    expect(await getFirst()).toEqual({ cache: "HIT", price: 30 });
+  });
+
+  test("a successful update invalidates the cache, so the next read is fresh", async () => {
+    expect(await getFirst()).toEqual({ cache: "MISS", price: 30 });
+    expect(await getFirst()).toEqual({ cache: "HIT", price: 30 });
+
+    menuModel.updatePrice.mockReturnValue({ ...MENU[0], price: 35 });
+    menuModel.getAll.mockReturnValue([{ ...MENU[0], price: 35 }, MENU[1]]);
+    expect((await request(app).put("/api/menu/1").send({ price: 35 })).status).toBe(200);
+
+    expect(await getFirst()).toEqual({ cache: "MISS", price: 35 });
+    expect(await getFirst()).toEqual({ cache: "HIT", price: 35 });
+  });
+
+  test.each([
+    ["a missing price", {}],
+    ["a negative price", { price: -5 }],
+    ["a text price", { price: "35" }],
+    ["a fractional price", { price: 12.5 }],
+    ["a huge price", { price: 100001 }],
+    ["an injection attempt", { price: "1; DROP TABLE menu_items" }],
+  ])("%s responds 400 and never reaches the model", async (_label, body) => {
+    const res = await request(app).put("/api/menu/1").send(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Bad Request");
+    expect(menuModel.updatePrice).not.toHaveBeenCalled();
+  });
+
+  test("an unknown item responds 404 and leaves the cache alone", async () => {
+    await getFirst();
+    menuModel.updatePrice.mockReturnValue(undefined);
+
+    const res = await request(app).put("/api/menu/999").send({ price: 40 });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Menu item not found" });
+    expect((await getFirst()).cache).toBe("HIT");
+  });
+
+  test.each(["abc", "1%20OR%201=1", "-1", "1.5"])("the id %p responds 404 without touching the model", async (id) => {
+    const res = await request(app).put(`/api/menu/${id}`).send({ price: 40 });
+    expect(res.status).toBe(404);
+    expect(menuModel.updatePrice).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/metrics", () => {
+  test("returns timing and cache statistics", async () => {
+    await request(app).get("/api/menu");
+    const res = await request(app).get("/api/metrics");
+
+    expect(res.status).toBe(200);
+    expect(res.body.timings["http GET /api/menu"].count).toBeGreaterThanOrEqual(1);
+    expect(res.body.cache).toEqual(
+      expect.objectContaining({
+        hits: expect.any(Number),
+        misses: expect.any(Number),
+        ttlSeconds: expect.any(Number),
+      })
+    );
   });
 });

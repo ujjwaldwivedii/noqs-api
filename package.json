@@ -28,6 +28,8 @@
       "**/tests/**/*.test.js"
     ],
     "collectCoverageFrom": [
+      "cache/**/*.js",
+      "utils/**/*.js",
       "app.js",
       "config/**/*.js",
       "controllers/**/*.js",

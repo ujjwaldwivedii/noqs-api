@@ -1,11 +1,48 @@
 {
   "label": "baseline",
   "requests": 2000,
-  "avgMs": 1.141,
-  "p50Ms": 1.048,
-  "p95Ms": 1.951,
-  "p99Ms": 3.077,
-  "maxMs": 12.212,
-  "requestsPerSecond": 875,
-  "date": "2026-12-16T06:46:44.325Z"
+  "warmupRequests": 50,
+  "avgMs": 1.119,
+  "p50Ms": 0.985,
+  "p95Ms": 2.081,
+  "p99Ms": 2.709,
+  "maxMs": 8.561,
+  "requestsPerSecond": 892,
+  "server": {
+    "timings": {
+      "db menu_items.getAll": {
+        "count": 4100,
+        "avgMs": 0.232,
+        "minMs": 0.108,
+        "p50Ms": 0.191,
+        "p95Ms": 0.455,
+        "maxMs": 1.029
+      },
+      "http GET /api/menu": {
+        "count": 4100,
+        "avgMs": 0.502,
+        "minMs": 0.22,
+        "p50Ms": 0.417,
+        "p95Ms": 0.995,
+        "maxMs": 10.309
+      },
+      "http GET /api/metrics": {
+        "count": 1,
+        "avgMs": 1.83,
+        "minMs": 1.83,
+        "p50Ms": 1.83,
+        "p95Ms": 1.83,
+        "maxMs": 1.83
+      }
+    },
+    "cache": {
+      "hits": 0,
+      "misses": 4100,
+      "errors": 0,
+      "invalidations": 0,
+      "enabled": false,
+      "hitRate": 0,
+      "ttlSeconds": 60
+    }
+  }
 }

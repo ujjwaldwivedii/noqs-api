@@ -1,4 +1,3 @@
-
 class MemoryStore {
   constructor(now = Date.now) {
     this.map = new Map();
